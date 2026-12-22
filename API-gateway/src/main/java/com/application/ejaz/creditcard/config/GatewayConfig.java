@@ -43,6 +43,12 @@ public class GatewayConfig {
                         .uri("lb://payment-service")
                 )
 
+                // Statement Service
+                .route("statement-service", r -> r
+                        .path("/api/statements/**")
+                        .uri("lb://statement-service")
+                )
+
                 .build();
     }
 }
