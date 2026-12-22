@@ -19,43 +19,94 @@ public class CustomerService {
         this.repository = repository;
     }
 
-    public CustomerProfileResponse create(String email, CustomerProfileRequest request) {
+    // CREATE CUSTOMER PROFILE
+    @Transactional
+    public CustomerProfileResponse create(
+            String email,
+            CustomerProfileRequest request) {
+
         if (repository.existsByEmail(email)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Customer profile already exists");
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Customer profile already exists"
+            );
         }
 
         Customer customer = new Customer();
+
         customer.setEmail(email);
+        customer.setActive(true);
         applyProfile(customer, request);
+
         try {
-            return CustomerProfileResponse.from(repository.saveAndFlush(customer));
+            Customer savedCustomer = repository.saveAndFlush(customer);
+            return CustomerProfileResponse.from(savedCustomer);
+
         } catch (DataIntegrityViolationException ex) {
-            if (repository.existsByEmail(email)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Customer profile already exists", ex);
-            }
-            throw ex;
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Customer profile could not be created due to a data conflict",
+                    ex
+            );
         }
     }
 
+    // GET CUSTOMER PROFILE
     @Transactional(readOnly = true)
     public CustomerProfileResponse get(String email) {
-        return CustomerProfileResponse.from(findCustomer(email));
+        Customer customer = findActiveCustomer(email);
+        return CustomerProfileResponse.from(customer);
     }
 
+    // UPDATE CUSTOMER PROFILE
     @Transactional
-    public CustomerProfileResponse update(String email, CustomerProfileRequest request) {
-        Customer customer = findCustomer(email);
+    public CustomerProfileResponse update(
+            String email,
+            CustomerProfileRequest request) {
+
+        Customer customer = findActiveCustomer(email);
         applyProfile(customer, request);
-        return CustomerProfileResponse.from(repository.saveAndFlush(customer));
+        Customer updatedCustomer = repository.saveAndFlush(customer);
+        return CustomerProfileResponse.from(updatedCustomer);
     }
 
-    private Customer findCustomer(String email) {
-        return repository.findByEmail(email)
+    // SOFT DELETE CUSTOMER PROFILE
+    @Transactional
+    public CustomerProfileResponse delete(String email) {
+
+        Customer customer = findActiveCustomer(email);
+
+        customer.setActive(false);
+
+        Customer deletedCustomer = repository.saveAndFlush(customer);
+
+        return CustomerProfileResponse.from(deletedCustomer);
+    }
+
+    // FIND ACTIVE CUSTOMER
+    private Customer findActiveCustomer(String email) {
+
+        Customer customer = repository.findByEmail(email)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Customer profile not found"));
+                        HttpStatus.NOT_FOUND,
+                        "Customer profile not found"
+                ));
+
+        if (!customer.isActive()) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Customer profile is inactive"
+            );
+        }
+
+        return customer;
     }
 
-    private void applyProfile(Customer customer, CustomerProfileRequest request) {
+    // APPLY CUSTOMER PROFILE DETAILS
+    private void applyProfile(
+            Customer customer,
+            CustomerProfileRequest request) {
+
         customer.setFirstName(request.firstName());
         customer.setLastName(request.lastName());
         customer.setMobileNumber(request.mobileNumber());
