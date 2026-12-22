@@ -61,6 +61,12 @@ public class GatewayConfig {
                         .uri("lb://rewards-service")
                 )
 
+                // Fraud Service
+                .route("fraud-service", r -> r
+                        .path("/api/fraud/**")
+                        .uri("lb://fraud-service")
+                )
+
                 .build();
     }
 }
