@@ -67,6 +67,12 @@ public class GatewayConfig {
                         .uri("lb://fraud-service")
                 )
 
+                // Notification Service
+                .route("notification-service", r -> r
+                        .path("/api/notifications/**")
+                        .uri("lb://notification-service")
+                )
+
                 .build();
     }
 }
