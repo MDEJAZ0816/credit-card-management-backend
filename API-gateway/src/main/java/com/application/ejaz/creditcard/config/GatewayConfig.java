@@ -49,6 +49,12 @@ public class GatewayConfig {
                         .uri("lb://statement-service")
                 )
 
+                // Limits Service
+                .route("limits-service", r -> r
+                        .path("/api/limits/**")
+                        .uri("lb://limits-service")
+                )
+
                 .build();
     }
 }
