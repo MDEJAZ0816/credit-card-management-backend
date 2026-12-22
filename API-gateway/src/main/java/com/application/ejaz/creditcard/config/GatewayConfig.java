@@ -55,6 +55,12 @@ public class GatewayConfig {
                         .uri("lb://limits-service")
                 )
 
+                // Rewards Service
+                .route("rewards-service", r -> r
+                        .path("/api/rewards/**")
+                        .uri("lb://rewards-service")
+                )
+
                 .build();
     }
 }
