@@ -43,6 +43,36 @@ public class GatewayConfig {
                         .uri("lb://payment-service")
                 )
 
+                // Statement Service
+                .route("statement-service", r -> r
+                        .path("/api/statements/**")
+                        .uri("lb://statement-service")
+                )
+
+                // Limits Service
+                .route("limits-service", r -> r
+                        .path("/api/limits/**")
+                        .uri("lb://limits-service")
+                )
+
+                // Rewards Service
+                .route("rewards-service", r -> r
+                        .path("/api/rewards/**")
+                        .uri("lb://rewards-service")
+                )
+
+                // Fraud Service
+                .route("fraud-service", r -> r
+                        .path("/api/fraud/**")
+                        .uri("lb://fraud-service")
+                )
+
+                // Notification Service
+                .route("notification-service", r -> r
+                        .path("/api/notifications/**")
+                        .uri("lb://notification-service")
+                )
+
                 .build();
     }
 }
