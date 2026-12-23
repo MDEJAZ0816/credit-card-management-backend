@@ -37,42 +37,55 @@ public class ServiceTokenController {
             @Valid @RequestBody ServiceTokenRequest request
     ) {
 
+        // Validate service credentials
         credentialValidator.validate(
                 request.serviceName(),
                 credential
         );
 
+        // Transaction Service -> Limit Service
         boolean transactionReserveAllowed =
                 "transaction-service".equals(request.serviceName())
                         && "limit-service".equals(request.audience())
                         && "LIMIT_RESERVE".equals(request.permission());
 
+        // Payment Service -> Limit Service reservation lookup
         boolean paymentReservationReadAllowed =
                 "payment-service".equals(request.serviceName())
                         && "limit-service".equals(request.audience())
                         && "LIMIT_RESERVATION_READ".equals(request.permission());
 
+        // Payment simulation
         boolean paymentSimulationAllowed =
                 "payment-service".equals(request.serviceName())
                         && "payment-service".equals(request.audience())
                         && "PAYMENT_SIMULATE".equals(request.permission());
 
+        // Settlement preparation
         boolean paymentSettlementPrepareAllowed =
                 "payment-service".equals(request.serviceName())
                         && "payment-service".equals(request.audience())
                         && "PAYMENT_SETTLEMENT_PREPARE".equals(request.permission());
 
+        // Capture preparation
         boolean paymentCapturePrepareAllowed =
                 "payment-service".equals(request.serviceName())
                         && "payment-service".equals(request.audience())
                         && "PAYMENT_CAPTURE_PREPARE".equals(request.permission());
 
-        // NEW: Read-only capture readiness permission
+        // Capture readiness validation
         boolean paymentCaptureReadinessAllowed =
                 "payment-service".equals(request.serviceName())
                         && "payment-service".equals(request.audience())
                         && "PAYMENT_CAPTURE_READINESS".equals(request.permission());
 
+        // NEW: Capture reconciliation
+        boolean paymentCaptureReconcileAllowed =
+                "payment-service".equals(request.serviceName())
+                        && "payment-service".equals(request.audience())
+                        && "PAYMENT_CAPTURE_RECONCILE".equals(request.permission());
+
+        // Payment Service -> Limit Service capture/release
         boolean paymentSettlementAllowed =
                 "payment-service".equals(request.serviceName())
                         && "limit-service".equals(request.audience())
@@ -81,12 +94,14 @@ public class ServiceTokenController {
                                 || "LIMIT_RELEASE".equals(request.permission())
                 );
 
+        // Reject unauthorized service operations
         if (!transactionReserveAllowed
                 && !paymentReservationReadAllowed
                 && !paymentSimulationAllowed
                 && !paymentSettlementPrepareAllowed
                 && !paymentCapturePrepareAllowed
                 && !paymentCaptureReadinessAllowed
+                && !paymentCaptureReconcileAllowed
                 && !paymentSettlementAllowed) {
 
             throw new ResponseStatusException(
@@ -95,6 +110,7 @@ public class ServiceTokenController {
             );
         }
 
+        // Generate short-lived service JWT
         String token = jwtUtil.generateServiceToken(
                 request.serviceName(),
                 request.audience(),

@@ -20,12 +20,14 @@ import javax.crypto.SecretKey;
 import java.io.IOException;
 import java.util.Base64;
 import java.util.List;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 public class PaymentServiceJwtAuthenticationFilter extends OncePerRequestFilter {
 
-    private static final Logger logger = LoggerFactory.getLogger(PaymentServiceJwtAuthenticationFilter.class);
+    private static final Logger logger =
+            LoggerFactory.getLogger(PaymentServiceJwtAuthenticationFilter.class);
 
     private final SecretKey serviceSecretKey;
 
@@ -90,9 +92,12 @@ public class PaymentServiceJwtAuthenticationFilter extends OncePerRequestFilter 
                         case "PAYMENT_CAPTURE_PREPARE" ->
                                 "PERMISSION_PAYMENT_CAPTURE_PREPARE";
 
-                        // NEW: Read-only capture readiness
                         case "PAYMENT_CAPTURE_READINESS" ->
                                 "PERMISSION_PAYMENT_CAPTURE_READINESS";
+
+                        // NEW: Capture reconciliation permission
+                        case "PAYMENT_CAPTURE_RECONCILE" ->
+                                "PERMISSION_PAYMENT_CAPTURE_RECONCILE";
 
                         default -> null;
                     };
