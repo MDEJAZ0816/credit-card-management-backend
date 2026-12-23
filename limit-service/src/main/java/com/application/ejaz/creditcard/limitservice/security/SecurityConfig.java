@@ -1,5 +1,6 @@
 package com.application.ejaz.creditcard.limitservice.security;
 
+import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,7 +16,10 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration
 public class SecurityConfig {
 
+    // ==========================================
     // 1. INTERNAL SERVICE SECURITY
+    // ==========================================
+
     @Bean
     @Order(1)
     public SecurityFilterChain internalSecurityFilterChain(
@@ -39,6 +43,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
 
                         // Transaction Service: Reserve credit
+                        // Allow Spring Boot to return the original error response
+                        .dispatcherTypeMatchers(DispatcherType.ERROR)
+                        .permitAll()
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/internal/limits/reserve"
@@ -52,7 +59,14 @@ public class SecurityConfig {
                         )
                         .hasAuthority("PERMISSION_LIMIT_RESERVATION_READ")
 
-                        // Capture and release remain blocked
+                        // Payment Service: Capture reserved credit
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/internal/limits/capture/*"
+                        )
+                        .hasAuthority("PERMISSION_LIMIT_CAPTURE")
+
+                        // Release remains blocked
                         .anyRequest()
                         .denyAll()
                 )
@@ -65,17 +79,18 @@ public class SecurityConfig {
                                 )
                         )
 
-                        .accessDeniedHandler((request, response, exception) ->
-                                response.sendError(
-                                        HttpStatus.FORBIDDEN.value()
-                                )
+                        .accessDeniedHandler(
+                                (request, response, exception) ->
+                                        response.sendError(
+                                                HttpStatus.FORBIDDEN.value()
+                                        )
                         )
                 )
 
                 .httpBasic(basic -> basic.disable())
                 .formLogin(form -> form.disable())
 
-                // Dedicated service JWT authentication
+                // Dedicated internal service JWT authentication
                 .addFilterBefore(
                         new ServiceJwtAuthenticationFilter(serviceSecret),
                         UsernamePasswordAuthenticationFilter.class
@@ -84,7 +99,10 @@ public class SecurityConfig {
                 .build();
     }
 
+    // ==========================================
     // 2. CUSTOMER AND ADMIN SECURITY
+    // ==========================================
+
     @Bean
     @Order(2)
     public SecurityFilterChain userSecurityFilterChain(
@@ -136,10 +154,11 @@ public class SecurityConfig {
                                 )
                         )
 
-                        .accessDeniedHandler((request, response, exception) ->
-                                response.sendError(
-                                        HttpStatus.FORBIDDEN.value()
-                                )
+                        .accessDeniedHandler(
+                                (request, response, exception) ->
+                                        response.sendError(
+                                                HttpStatus.FORBIDDEN.value()
+                                        )
                         )
                 )
 

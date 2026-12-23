@@ -47,14 +47,14 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR)
                         .permitAll()
 
-                        // Simulate payment decision
+                        // 1. Simulate payment decision
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/internal/payments/simulation/*"
                         )
                         .hasAuthority("PERMISSION_PAYMENT_SIMULATE")
 
-                        // Prepare settlement
+                        // 2. Prepare settlement
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/internal/payments/settlements/*/prepare"
@@ -63,7 +63,7 @@ public class SecurityConfig {
                                 "PERMISSION_PAYMENT_SETTLEMENT_PREPARE"
                         )
 
-                        // Mark settlement as CAPTURE_PENDING
+                        // 3. Mark settlement CAPTURE_PENDING
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/internal/payments/settlements/*/capture-pending"
@@ -72,7 +72,7 @@ public class SecurityConfig {
                                 "PERMISSION_PAYMENT_CAPTURE_PREPARE"
                         )
 
-                        // Validate capture readiness
+                        // 4. Validate capture readiness
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/internal/payments/settlements/*/capture-readiness"
@@ -81,7 +81,7 @@ public class SecurityConfig {
                                 "PERMISSION_PAYMENT_CAPTURE_READINESS"
                         )
 
-                        // NEW: Reconcile capture state
+                        // 5. Reconcile capture state
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/internal/payments/settlements/*/reconcile-capture"
@@ -90,7 +90,48 @@ public class SecurityConfig {
                                 "PERMISSION_PAYMENT_CAPTURE_RECONCILE"
                         )
 
-                        // Block all other internal operations
+                        // 6. Execute credit capture
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/internal/payments/settlements/*/execute-capture"
+                        )
+                        .hasAuthority(
+                                "PERMISSION_PAYMENT_CAPTURE_EXECUTE"
+                        )
+
+                        // 7. Complete payment after confirmed capture
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/internal/payments/*/complete"
+                        )
+                        .hasAuthority(
+                                "PERMISSION_PAYMENT_COMPLETE"
+                        )
+
+                        // Transaction Service: Verify completed payment
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/internal/payments/transactions/*/verification"
+                        )
+                        .hasAuthority("PERMISSION_PAYMENT_VERIFY")
+
+                        // Payment Service: Recover failed transaction synchronizations
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/internal/payments/synchronization/recover"
+                        )
+                        .hasAuthority("PERMISSION_PAYMENT_SYNC_RECOVER")
+
+                        // Controlled recovery for verified local capture failure
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/internal/payments/recovery/*/restore-capture-pending"
+                        )
+                        .hasAuthority("PERMISSION_PAYMENT_CAPTURE_RECOVER")
+
+
+
+                        // Deny all other internal operations
                         .anyRequest()
                         .denyAll()
                 )
@@ -146,7 +187,7 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(auth -> auth
 
-                        // Allow Spring Boot to handle internal errors
+                        // Allow internal error dispatches
                         .dispatcherTypeMatchers(DispatcherType.ERROR)
                         .permitAll()
 
@@ -169,7 +210,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health")
                         .permitAll()
 
-                        // Deny everything else
+                        // Deny all other requests
                         .anyRequest()
                         .denyAll()
                 )

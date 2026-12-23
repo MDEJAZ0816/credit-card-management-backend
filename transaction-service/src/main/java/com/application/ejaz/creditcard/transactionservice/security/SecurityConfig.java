@@ -1,8 +1,12 @@
 package com.application.ejaz.creditcard.transactionservice.security;
 
+import jakarta.servlet.DispatcherType;
+
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -13,15 +17,22 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration
 public class SecurityConfig {
 
+    // ==========================================
+    // 1. INTERNAL SERVICE SECURITY
+    // ==========================================
+
     @Bean
-    public SecurityFilterChain securityFilterChain(
+    @Order(1)
+    public SecurityFilterChain internalSecurityFilterChain(
             HttpSecurity http,
-            @Value("${app.jwt.secret}") String secret
+            @Value("${app.jwt.service-secret}") String serviceSecret
     ) throws Exception {
 
         return http
 
-                // Stateless REST API authentication
+                // Apply only to internal transaction endpoints
+                .securityMatcher("/internal/transactions/**")
+
                 .csrf(csrf -> csrf.disable())
 
                 .sessionManagement(session ->
@@ -30,17 +41,98 @@ public class SecurityConfig {
                         )
                 )
 
-                // Authorization rules
                 .authorizeHttpRequests(auth -> auth
 
-                        // Only authenticated customers can access transactions
+                        // Allow internal error dispatches
+                        .dispatcherTypeMatchers(DispatcherType.ERROR)
+                        .permitAll()
+
+                        // Payment Service: Complete verified purchase
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/internal/transactions/*/complete"
+                        )
+                        .hasAuthority(
+                                "PERMISSION_TRANSACTION_COMPLETE"
+                        )
+
+                        // Statement Service: Read completed transactions
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/internal/transactions/cards/*/statement"
+                        )
+                        .hasAuthority("PERMISSION_TRANSACTION_STATEMENT_READ")
+
+                        // Deny all other internal operations
+                        .anyRequest()
+                        .denyAll()
+                )
+
+                .exceptionHandling(errors -> errors
+
+                        .authenticationEntryPoint(
+                                new HttpStatusEntryPoint(
+                                        HttpStatus.UNAUTHORIZED
+                                )
+                        )
+
+                        .accessDeniedHandler(
+                                (request, response, exception) ->
+                                        response.sendError(
+                                                HttpStatus.FORBIDDEN.value()
+                                        )
+                        )
+                )
+
+                .httpBasic(basic -> basic.disable())
+                .formLogin(form -> form.disable())
+
+                // Dedicated internal service JWT authentication
+                .addFilterBefore(
+                        new TransactionServiceJwtAuthenticationFilter(
+                                serviceSecret
+                        ),
+                        UsernamePasswordAuthenticationFilter.class
+                )
+
+                .build();
+    }
+
+    // ==========================================
+    // 2. CUSTOMER SECURITY
+    // ==========================================
+
+    @Bean
+    @Order(2)
+    public SecurityFilterChain userSecurityFilterChain(
+            HttpSecurity http,
+            @Value("${app.jwt.secret}") String userSecret
+    ) throws Exception {
+
+        return http
+
+                .csrf(csrf -> csrf.disable())
+
+                .sessionManagement(session ->
+                        session.sessionCreationPolicy(
+                                SessionCreationPolicy.STATELESS
+                        )
+                )
+
+                .authorizeHttpRequests(auth -> auth
+
+                        // Allow Spring Boot to handle internal errors
+                        .dispatcherTypeMatchers(DispatcherType.ERROR)
+                        .permitAll()
+
+                        // Customer transaction APIs
                         .requestMatchers(
                                 "/api/transactions",
                                 "/api/transactions/**"
                         )
                         .hasAuthority("ROLE_CUSTOMER")
 
-                        // Allow health endpoint for monitoring
+                        // Public health endpoint
                         .requestMatchers("/actuator/health")
                         .permitAll()
 
@@ -49,31 +141,28 @@ public class SecurityConfig {
                         .denyAll()
                 )
 
-                // Authentication and authorization error handling
                 .exceptionHandling(errors -> errors
 
-                        // Missing or invalid authentication -> 401
                         .authenticationEntryPoint(
                                 new HttpStatusEntryPoint(
                                         HttpStatus.UNAUTHORIZED
                                 )
                         )
 
-                        // Insufficient permissions -> 403
-                        .accessDeniedHandler((request, response, exception) ->
-                                response.sendError(
-                                        HttpStatus.FORBIDDEN.value()
-                                )
+                        .accessDeniedHandler(
+                                (request, response, exception) ->
+                                        response.sendError(
+                                                HttpStatus.FORBIDDEN.value()
+                                        )
                         )
                 )
 
-                // Disable default login mechanisms
                 .httpBasic(basic -> basic.disable())
                 .formLogin(form -> form.disable())
 
-                // Register JWT authentication filter
+                // Existing customer JWT authentication
                 .addFilterBefore(
-                        new JwtAuthenticationFilter(secret),
+                        new JwtAuthenticationFilter(userSecret),
                         UsernamePasswordAuthenticationFilter.class
                 )
 

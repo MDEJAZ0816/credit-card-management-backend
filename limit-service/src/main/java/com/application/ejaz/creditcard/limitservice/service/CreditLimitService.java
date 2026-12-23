@@ -103,6 +103,17 @@ public class CreditLimitService {
 
         validateAmount(amount);
 
+        // Lock credit limit before checking or updating balances.
+        CreditLimit creditLimit = findLimitForUpdate(cardId);
+
+        if (!creditLimit.getCustomerEmail().equals(customerEmail)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Card does not belong to customer"
+            );
+        }
+
+        // Check existing reservation while holding the card lock.
         CreditReservation existing = reservationRepository
                 .findByTransactionId(transactionId)
                 .orElse(null);
@@ -115,16 +126,7 @@ public class CreditLimitService {
                     amount
             );
 
-            return getCurrentLimit(cardId);
-        }
-
-        CreditLimit creditLimit = findLimit(cardId);
-
-        if (!creditLimit.getCustomerEmail().equals(customerEmail)) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Card does not belong to customer"
-            );
+            return CreditLimitResponse.from(creditLimit);
         }
 
         if (creditLimit.getAvailableLimit().compareTo(amount) < 0) {
@@ -160,9 +162,22 @@ public class CreditLimitService {
     @Transactional
     public CreditLimitResponse releaseCredit(String transactionId) {
 
-        CreditReservation reservation = findReservation(transactionId);
+        // Initial lookup identifies which card must be locked.
+        CreditReservation initialReservation =
+                findReservation(transactionId);
 
-        CreditLimit creditLimit = findLimit(reservation.getCardId());
+        // Always lock credit limit first.
+        CreditLimit creditLimit =
+                findLimitForUpdate(initialReservation.getCardId());
+
+        // Lock reservation second and re-read its current state.
+        CreditReservation reservation =
+                findReservationForUpdate(transactionId);
+
+        validateReservationCard(
+                reservation,
+                creditLimit.getCardId()
+        );
 
         if ("RELEASED".equals(reservation.getStatus())) {
             return CreditLimitResponse.from(creditLimit);
@@ -176,6 +191,13 @@ public class CreditLimitService {
         }
 
         BigDecimal amount = reservation.getAmount();
+
+        if (creditLimit.getReservedLimit().compareTo(amount) < 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Reserved credit balance is insufficient"
+            );
+        }
 
         creditLimit.setReservedLimit(
                 creditLimit.getReservedLimit().subtract(amount)
@@ -193,14 +215,28 @@ public class CreditLimitService {
         return CreditLimitResponse.from(creditLimit);
     }
 
-    // 6. INTERNAL: Capture reserved credit after successful processing
+    // 6. INTERNAL: Capture reserved credit
     @Transactional
     public CreditLimitResponse captureCredit(String transactionId) {
 
-        CreditReservation reservation = findReservation(transactionId);
+        // Initial lookup is only used to identify the card.
+        CreditReservation initialReservation =
+                findReservation(transactionId);
 
-        CreditLimit creditLimit = findLimit(reservation.getCardId());
+        // Lock credit limit first.
+        CreditLimit creditLimit =
+                findLimitForUpdate(initialReservation.getCardId());
 
+        // Lock reservation second.
+        CreditReservation reservation =
+                findReservationForUpdate(transactionId);
+
+        validateReservationCard(
+                reservation,
+                creditLimit.getCardId()
+        );
+
+        // Idempotent retry: never deduct twice.
         if ("CAPTURED".equals(reservation.getStatus())) {
             return CreditLimitResponse.from(creditLimit);
         }
@@ -213,6 +249,13 @@ public class CreditLimitService {
         }
 
         BigDecimal amount = reservation.getAmount();
+
+        if (creditLimit.getReservedLimit().compareTo(amount) < 0) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Reserved credit balance is insufficient"
+            );
+        }
 
         creditLimit.setReservedLimit(
                 creditLimit.getReservedLimit().subtract(amount)
@@ -240,7 +283,8 @@ public class CreditLimitService {
             );
         }
 
-        if (amount.scale() > 2 || amount.precision() - amount.scale() > 17) {
+        if (amount.scale() > 2
+                || amount.precision() - amount.scale() > 17) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Amount exceeds supported monetary precision"
@@ -248,7 +292,7 @@ public class CreditLimitService {
         }
     }
 
-    // Find credit limit
+    // Find credit limit without locking
     private CreditLimit findLimit(String cardId) {
 
         return creditLimitRepository.findByCardId(cardId)
@@ -258,7 +302,17 @@ public class CreditLimitService {
                 ));
     }
 
-    // Find reservation
+    // Find credit limit with pessimistic write lock
+    private CreditLimit findLimitForUpdate(String cardId) {
+
+        return creditLimitRepository.findByCardIdForUpdate(cardId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Credit limit not found"
+                ));
+    }
+
+    // Find reservation without locking
     private CreditReservation findReservation(String transactionId) {
 
         return reservationRepository.findByTransactionId(transactionId)
@@ -266,6 +320,33 @@ public class CreditLimitService {
                         HttpStatus.NOT_FOUND,
                         "Credit reservation not found"
                 ));
+    }
+
+    // Find reservation with pessimistic write lock
+    private CreditReservation findReservationForUpdate(
+            String transactionId
+    ) {
+
+        return reservationRepository
+                .findByTransactionIdForUpdate(transactionId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Credit reservation not found"
+                ));
+    }
+
+    // Verify reservation belongs to the locked credit limit
+    private void validateReservationCard(
+            CreditReservation reservation,
+            String cardId
+    ) {
+
+        if (!cardId.equals(reservation.getCardId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Reservation card does not match credit limit"
+            );
+        }
     }
 
     // Validate retry using an existing reservation
@@ -294,10 +375,5 @@ public class CreditLimitService {
                     "Reservation has already been finalized"
             );
         }
-    }
-
-    // Get current credit limit
-    private CreditLimitResponse getCurrentLimit(String cardId) {
-        return CreditLimitResponse.from(findLimit(cardId));
     }
 }

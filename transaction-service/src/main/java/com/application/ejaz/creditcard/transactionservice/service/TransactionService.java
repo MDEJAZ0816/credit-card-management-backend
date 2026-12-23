@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -152,5 +153,32 @@ public class TransactionService {
         }
 
         return TransactionResponse.from(existing);
+    }
+
+    // Retrieve successful purchases for Statement Service
+    @Transactional(readOnly = true)
+    public List<TransactionResponse> getStatementTransactions(
+            String cardId,
+            LocalDateTime from,
+            LocalDateTime to
+    ) {
+        if (from == null || to == null || !from.isBefore(to)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid statement period"
+            );
+        }
+
+        return transactionRepository
+                .findByCardIdAndTransactionTypeAndStatusAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAsc(
+                        cardId,
+                        "PURCHASE",
+                        "SUCCESS",
+                        from,
+                        to
+                )
+                .stream()
+                .map(TransactionResponse::from)
+                .toList();
     }
 }

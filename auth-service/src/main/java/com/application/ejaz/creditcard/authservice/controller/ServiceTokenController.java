@@ -79,11 +79,60 @@ public class ServiceTokenController {
                         && "payment-service".equals(request.audience())
                         && "PAYMENT_CAPTURE_READINESS".equals(request.permission());
 
-        // NEW: Capture reconciliation
+        // Payment Service: Recover verified local capture failure
+        boolean paymentCaptureRecoverAllowed =
+                "payment-service".equals(request.serviceName())
+                        && "payment-service".equals(request.audience())
+                        && "PAYMENT_CAPTURE_RECOVER".equals(request.permission());
+
+        // Capture reconciliation
         boolean paymentCaptureReconcileAllowed =
                 "payment-service".equals(request.serviceName())
                         && "payment-service".equals(request.audience())
                         && "PAYMENT_CAPTURE_RECONCILE".equals(request.permission());
+
+        // Execute credit capture
+        boolean paymentCaptureExecuteAllowed =
+                "payment-service".equals(request.serviceName())
+                        && "payment-service".equals(request.audience())
+                        && "PAYMENT_CAPTURE_EXECUTE".equals(request.permission());
+
+        // Complete payment after confirmed capture
+        boolean paymentCompleteAllowed =
+                "payment-service".equals(request.serviceName())
+                        && "payment-service".equals(request.audience())
+                        && "PAYMENT_COMPLETE".equals(request.permission());
+
+        // Transaction Service verifies completed payment
+        boolean transactionPaymentVerifyAllowed =
+                "transaction-service".equals(request.serviceName())
+                        && "payment-service".equals(request.audience())
+                        && "PAYMENT_VERIFY".equals(request.permission());
+
+        // Payment Service completes verified transaction
+        boolean paymentTransactionCompleteAllowed =
+                "payment-service".equals(request.serviceName())
+                        && "transaction-service".equals(request.audience())
+                        && "TRANSACTION_COMPLETE".equals(request.permission());
+
+        // Recover failed transaction synchronizations
+        boolean paymentSyncRecoverAllowed =
+                "payment-service".equals(request.serviceName())
+                        && "payment-service".equals(request.audience())
+                        && "PAYMENT_SYNC_RECOVER".equals(request.permission());
+
+        // Statement Service: Read card details for statement generation
+        // Statement Service: Read card details for statement generation
+        boolean statementCardReadAllowed =
+                "statement-service".equals(request.serviceName())
+                        && "card-service".equals(request.audience())
+                        && "CARD_STATEMENT_READ".equals(request.permission());
+
+        // Statement Service -> Transaction Service
+        boolean statementTransactionReadAllowed =
+                "statement-service".equals(request.serviceName())
+                        && "transaction-service".equals(request.audience())
+                        && "TRANSACTION_STATEMENT_READ".equals(request.permission());
 
         // Payment Service -> Limit Service capture/release
         boolean paymentSettlementAllowed =
@@ -102,6 +151,14 @@ public class ServiceTokenController {
                 && !paymentCapturePrepareAllowed
                 && !paymentCaptureReadinessAllowed
                 && !paymentCaptureReconcileAllowed
+                && !paymentCaptureExecuteAllowed
+                && !paymentCompleteAllowed
+                && !transactionPaymentVerifyAllowed
+                && !paymentTransactionCompleteAllowed
+                && !paymentSyncRecoverAllowed
+                && !paymentCaptureRecoverAllowed
+                && !statementCardReadAllowed
+                && !statementTransactionReadAllowed
                 && !paymentSettlementAllowed) {
 
             throw new ResponseStatusException(

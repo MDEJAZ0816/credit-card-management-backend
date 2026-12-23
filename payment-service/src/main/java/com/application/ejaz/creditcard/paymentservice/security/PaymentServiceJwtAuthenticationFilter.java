@@ -76,33 +76,64 @@ public class PaymentServiceJwtAuthenticationFilter extends OncePerRequestFilter 
 
                 String grantedAuthority = null;
 
-                if ("payment-service".equals(serviceName)
-                        && "SERVICE".equals(tokenType)
+                // Validate common service JWT requirements
+                if ("SERVICE".equals(tokenType)
                         && validAudience
                         && claims.getExpiration() != null) {
 
-                    grantedAuthority = switch (permission) {
+                    // ==========================================
+                    // PAYMENT SERVICE PERMISSIONS
+                    // ==========================================
 
-                        case "PAYMENT_SIMULATE" ->
-                                "PERMISSION_PAYMENT_SIMULATE";
+                    if ("payment-service".equals(serviceName)) {
 
-                        case "PAYMENT_SETTLEMENT_PREPARE" ->
-                                "PERMISSION_PAYMENT_SETTLEMENT_PREPARE";
+                        grantedAuthority = switch (permission) {
 
-                        case "PAYMENT_CAPTURE_PREPARE" ->
-                                "PERMISSION_PAYMENT_CAPTURE_PREPARE";
+                            case "PAYMENT_SIMULATE" ->
+                                    "PERMISSION_PAYMENT_SIMULATE";
 
-                        case "PAYMENT_CAPTURE_READINESS" ->
-                                "PERMISSION_PAYMENT_CAPTURE_READINESS";
+                            case "PAYMENT_SETTLEMENT_PREPARE" ->
+                                    "PERMISSION_PAYMENT_SETTLEMENT_PREPARE";
 
-                        // NEW: Capture reconciliation permission
-                        case "PAYMENT_CAPTURE_RECONCILE" ->
-                                "PERMISSION_PAYMENT_CAPTURE_RECONCILE";
+                            case "PAYMENT_CAPTURE_PREPARE" ->
+                                    "PERMISSION_PAYMENT_CAPTURE_PREPARE";
 
-                        default -> null;
-                    };
+                            case "PAYMENT_CAPTURE_READINESS" ->
+                                    "PERMISSION_PAYMENT_CAPTURE_READINESS";
+
+                            case "PAYMENT_CAPTURE_RECONCILE" ->
+                                    "PERMISSION_PAYMENT_CAPTURE_RECONCILE";
+
+                            case "PAYMENT_CAPTURE_EXECUTE" ->
+                                    "PERMISSION_PAYMENT_CAPTURE_EXECUTE";
+
+                            case "PAYMENT_COMPLETE" ->
+                                    "PERMISSION_PAYMENT_COMPLETE";
+
+                            // Recover failed payment-to-transaction synchronizations
+                            case "PAYMENT_SYNC_RECOVER" ->
+                                    "PERMISSION_PAYMENT_SYNC_RECOVER";
+
+                            // Controlled recovery of a verified capture failure
+                            case "PAYMENT_CAPTURE_RECOVER" ->
+                                    "PERMISSION_PAYMENT_CAPTURE_RECOVER";
+
+                            default -> null;
+                        };
+                    }
+
+                    // ==========================================
+                    // TRANSACTION SERVICE PERMISSIONS
+                    // ==========================================
+
+                    else if ("transaction-service".equals(serviceName)
+                            && "PAYMENT_VERIFY".equals(permission)) {
+
+                        grantedAuthority = "PERMISSION_PAYMENT_VERIFY";
+                    }
                 }
 
+                // Create authentication only for authorized service permissions
                 if (grantedAuthority != null) {
 
                     UsernamePasswordAuthenticationToken authentication =
