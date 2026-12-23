@@ -19,17 +19,26 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import javax.crypto.SecretKey;
 import java.io.IOException;
 import java.util.Base64;
+import java.util.Date;
 import java.util.List;
 
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
-    private final SecretKey secretKey;
+    private final SecretKey userSecretKey;
+    private final SecretKey serviceSecretKey;
 
-    public JwtAuthenticationFilter(String secret) {
+    public JwtAuthenticationFilter(
+            String userSecret,
+            String serviceSecret
+    ) {
 
-        byte[] keyBytes = Base64.getDecoder().decode(secret);
+        this.userSecretKey = Keys.hmacShaKeyFor(
+                Base64.getDecoder().decode(userSecret)
+        );
 
-        this.secretKey = Keys.hmacShaKeyFor(keyBytes);
+        this.serviceSecretKey = Keys.hmacShaKeyFor(
+                Base64.getDecoder().decode(serviceSecret)
+        );
     }
 
     @Override
@@ -49,32 +58,89 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             try {
 
-                Claims claims = Jwts.parser()
-                        .verifyWith(secretKey)
-                        .build()
-                        .parseSignedClaims(token)
-                        .getPayload();
+                boolean internalRequest =
+                        request.getRequestURI()
+                                .startsWith("/internal/cards/");
 
-                String email = claims.getSubject();
-                String role = claims.get("role", String.class);
+                Claims claims;
 
-                if (email != null
-                        && !email.isBlank()
-                        && role != null
-                        && !role.isBlank()
-                        && claims.getExpiration() != null) {
+                if (internalRequest) {
 
-                    UsernamePasswordAuthenticationToken authentication =
-                            new UsernamePasswordAuthenticationToken(
-                                    email,
-                                    null,
-                                    List.of(
-                                            new SimpleGrantedAuthority(role)
-                                    )
-                            );
+                    // Verify internal JWT using service signing key
+                    claims = Jwts.parser()
+                            .verifyWith(serviceSecretKey)
+                            .build()
+                            .parseSignedClaims(token)
+                            .getPayload();
 
-                    SecurityContextHolder.getContext()
-                            .setAuthentication(authentication);
+                    String subject = claims.getSubject();
+                    String issuer = claims.getIssuer();
+
+                    String tokenType =
+                            claims.get("token_type", String.class);
+
+                    String permission =
+                            claims.get("permission", String.class);
+
+                    boolean validService =
+                            "auth-service".equals(issuer)
+                                    && "statement-service".equals(subject)
+                                    && claims.getAudience() != null
+                                    && claims.getAudience().contains("card-service")
+                                    && "SERVICE".equals(tokenType)
+                                    && "CARD_STATEMENT_READ".equals(permission)
+                                    && claims.getExpiration() != null
+                                    && claims.getExpiration().after(new Date());
+
+                    if (validService) {
+
+                        UsernamePasswordAuthenticationToken authentication =
+                                new UsernamePasswordAuthenticationToken(
+                                        subject,
+                                        null,
+                                        List.of(
+                                                new SimpleGrantedAuthority(
+                                                        "PERMISSION_CARD_STATEMENT_READ"
+                                                )
+                                        )
+                                );
+
+                        SecurityContextHolder.getContext()
+                                .setAuthentication(authentication);
+                    }
+
+                } else {
+
+                    // Verify customer/admin JWT using user signing key
+                    claims = Jwts.parser()
+                            .verifyWith(userSecretKey)
+                            .build()
+                            .parseSignedClaims(token)
+                            .getPayload();
+
+                    String email = claims.getSubject();
+                    String role = claims.get("role", String.class);
+
+                    if (email != null
+                            && !email.isBlank()
+                            && ("ROLE_CUSTOMER".equals(role)
+                            || "ROLE_ADMIN".equals(role))
+                            && claims.get("token_type") == null
+                            && claims.getExpiration() != null
+                            && claims.getExpiration().after(new Date())) {
+
+                        UsernamePasswordAuthenticationToken authentication =
+                                new UsernamePasswordAuthenticationToken(
+                                        email,
+                                        null,
+                                        List.of(
+                                                new SimpleGrantedAuthority(role)
+                                        )
+                                );
+
+                        SecurityContextHolder.getContext()
+                                .setAuthentication(authentication);
+                    }
                 }
 
             } catch (JwtException | IllegalArgumentException ex) {

@@ -58,6 +58,10 @@ public class Transaction {
     @Column(name = "original_transaction_id", length = 36)
     private String originalTransactionId;
 
+    // NEW: Prevent lost updates during concurrent processing
+    @Version
+    private Long version;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

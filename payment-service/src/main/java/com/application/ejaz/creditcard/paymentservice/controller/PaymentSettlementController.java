@@ -25,11 +25,15 @@ public class PaymentSettlementController {
         this.executionService = executionService;
     }
 
-    // 1. Prepare settlement
+    // ==========================================
+    // 1. PREPARE SETTLEMENT
+    // ==========================================
+
     @PostMapping("/{paymentId}/prepare")
     public ResponseEntity<PaymentSettlementResponse> prepareSettlement(
             @PathVariable String paymentId
     ) {
+
         PaymentSettlement settlement =
                 settlementService.prepareSettlement(paymentId);
 
@@ -38,11 +42,15 @@ public class PaymentSettlementController {
         );
     }
 
-    // 2. Mark settlement CAPTURE_PENDING
+    // ==========================================
+    // 2. MARK CAPTURE_PENDING
+    // ==========================================
+
     @PostMapping("/{paymentId}/capture-pending")
     public ResponseEntity<PaymentSettlementResponse> markCapturePending(
             @PathVariable String paymentId
     ) {
+
         PaymentSettlement settlement =
                 executionService.markCapturePending(paymentId);
 
@@ -51,11 +59,15 @@ public class PaymentSettlementController {
         );
     }
 
-    // 3. Validate capture readiness
+    // ==========================================
+    // 3. VALIDATE CAPTURE READINESS
+    // ==========================================
+
     @GetMapping("/{paymentId}/capture-readiness")
     public ResponseEntity<PaymentSettlementResponse> validateCaptureReadiness(
             @PathVariable String paymentId
     ) {
+
         PaymentSettlement settlement =
                 executionService.validateCaptureReadiness(paymentId);
 
@@ -64,13 +76,36 @@ public class PaymentSettlementController {
         );
     }
 
-    // 4. Reconcile capture state
+    // ==========================================
+    // 4. RECONCILE CAPTURE STATE
+    // ==========================================
+
     @PostMapping("/{paymentId}/reconcile-capture")
     public ResponseEntity<PaymentSettlementResponse> reconcileCapture(
             @PathVariable String paymentId
     ) {
+
         PaymentSettlement settlement =
                 executionService.reconcileCapture(paymentId);
+
+        return ResponseEntity.ok(
+                PaymentSettlementResponse.from(settlement)
+        );
+    }
+
+    // ==========================================
+    // 5. EXECUTE CREDIT CAPTURE
+    // ==========================================
+
+    // Internal service operation.
+    // Requires PAYMENT_CAPTURE_EXECUTE authorization.
+    @PostMapping("/{paymentId}/execute-capture")
+    public ResponseEntity<PaymentSettlementResponse> executeCapture(
+            @PathVariable String paymentId
+    ) {
+
+        PaymentSettlement settlement =
+                executionService.executeCapture(paymentId);
 
         return ResponseEntity.ok(
                 PaymentSettlementResponse.from(settlement)
