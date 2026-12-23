@@ -30,7 +30,6 @@ public class PaymentSettlementController {
     public ResponseEntity<PaymentSettlementResponse> prepareSettlement(
             @PathVariable String paymentId
     ) {
-
         PaymentSettlement settlement =
                 settlementService.prepareSettlement(paymentId);
 
@@ -39,12 +38,11 @@ public class PaymentSettlementController {
         );
     }
 
-    // 2. Mark settlement as CAPTURE_PENDING
+    // 2. Mark settlement CAPTURE_PENDING
     @PostMapping("/{paymentId}/capture-pending")
     public ResponseEntity<PaymentSettlementResponse> markCapturePending(
             @PathVariable String paymentId
     ) {
-
         PaymentSettlement settlement =
                 executionService.markCapturePending(paymentId);
 
@@ -53,15 +51,26 @@ public class PaymentSettlementController {
         );
     }
 
-    // 3. NEW: Validate capture readiness
-    // Read-only operation. Does not capture credit.
+    // 3. Validate capture readiness
     @GetMapping("/{paymentId}/capture-readiness")
     public ResponseEntity<PaymentSettlementResponse> validateCaptureReadiness(
             @PathVariable String paymentId
     ) {
-
         PaymentSettlement settlement =
                 executionService.validateCaptureReadiness(paymentId);
+
+        return ResponseEntity.ok(
+                PaymentSettlementResponse.from(settlement)
+        );
+    }
+
+    // 4. Reconcile capture state
+    @PostMapping("/{paymentId}/reconcile-capture")
+    public ResponseEntity<PaymentSettlementResponse> reconcileCapture(
+            @PathVariable String paymentId
+    ) {
+        PaymentSettlement settlement =
+                executionService.reconcileCapture(paymentId);
 
         return ResponseEntity.ok(
                 PaymentSettlementResponse.from(settlement)

@@ -131,5 +131,69 @@ public class CreditReservationClient {
                     ex
             );
         }
+
+    }
+    // Retrieve reservation for settlement reconciliation.
+// Does not require status RESERVED.
+    public CreditReservationDetailsResponse getReservationForReconciliation(
+            String transactionId
+    ) {
+
+        if (transactionId == null || transactionId.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Transaction ID is required"
+            );
+        }
+
+        String serviceToken = obtainServiceToken();
+
+        try {
+            CreditReservationDetailsResponse reservation =
+                    limitClient.get()
+                            .uri(
+                                    "/internal/limits/reservations/{transactionId}",
+                                    transactionId
+                            )
+                            .headers(headers ->
+                                    headers.setBearerAuth(serviceToken)
+                            )
+                            .retrieve()
+                            .body(CreditReservationDetailsResponse.class);
+
+            if (reservation == null
+                    || !transactionId.equals(reservation.transactionId())) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "Invalid reservation response"
+                );
+            }
+
+            return reservation;
+
+        } catch (RestClientResponseException ex) {
+
+            if (ex.getStatusCode().value() == 404) {
+                throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Reservation not found",
+                        ex
+                );
+            }
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Reservation reconciliation lookup failed",
+                    ex
+            );
+
+        } catch (ResourceAccessException ex) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Limit Service unavailable during reconciliation",
+                    ex
+            );
+        }
     }
 }

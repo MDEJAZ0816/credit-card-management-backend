@@ -81,6 +81,15 @@ public class SecurityConfig {
                                 "PERMISSION_PAYMENT_CAPTURE_READINESS"
                         )
 
+                        // NEW: Reconcile capture state
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/internal/payments/settlements/*/reconcile-capture"
+                        )
+                        .hasAuthority(
+                                "PERMISSION_PAYMENT_CAPTURE_RECONCILE"
+                        )
+
                         // Block all other internal operations
                         .anyRequest()
                         .denyAll()
