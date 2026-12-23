@@ -1,11 +1,11 @@
 package com.application.ejaz.creditcard.statementservice.client;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Map;
@@ -17,13 +17,9 @@ public class StatementServiceTokenClient {
     private final String serviceCredential;
 
     public StatementServiceTokenClient(
-            @Value("${app.services.auth.url}")
-            String authServiceUrl,
-
-            @Value("${app.service.statement-credential}")
-            String serviceCredential
+            @Value("${app.services.auth.url}") String authServiceUrl,
+            @Value("${app.service.statement-credential}") String serviceCredential
     ) {
-
         this.restClient = RestClient.builder()
                 .baseUrl(authServiceUrl)
                 .build();
@@ -31,16 +27,35 @@ public class StatementServiceTokenClient {
         this.serviceCredential = serviceCredential;
     }
 
+    // Existing Card Service JWT
     public String getCardStatementReadToken() {
+        return requestServiceToken(
+                "card-service",
+                "CARD_STATEMENT_READ"
+        );
+    }
+
+    // New Transaction Service JWT
+    public String getTransactionStatementReadToken() {
+        return requestServiceToken(
+                "transaction-service",
+                "TRANSACTION_STATEMENT_READ"
+        );
+    }
+
+    // Reusable internal service token generation
+    private String requestServiceToken(
+            String audience,
+            String permission
+    ) {
 
         Map<String, String> requestBody = Map.of(
                 "serviceName", "statement-service",
-                "audience", "card-service",
-                "permission", "CARD_STATEMENT_READ"
+                "audience", audience,
+                "permission", permission
         );
 
         try {
-
             ServiceTokenResponse response = restClient.post()
                     .uri("/internal/auth/token")
                     .contentType(MediaType.APPLICATION_JSON)
@@ -64,7 +79,7 @@ public class StatementServiceTokenClient {
 
             return response.accessToken();
 
-        } catch (org.springframework.web.client.RestClientException ex) {
+        } catch (RestClientException ex) {
 
             throw new ResponseStatusException(
                     HttpStatus.BAD_GATEWAY,
