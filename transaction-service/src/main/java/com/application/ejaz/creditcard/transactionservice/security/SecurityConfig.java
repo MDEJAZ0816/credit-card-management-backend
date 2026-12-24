@@ -63,6 +63,13 @@ public class SecurityConfig {
                         )
                         .hasAuthority("PERMISSION_TRANSACTION_STATEMENT_READ")
 
+                        // Reward Service: Verify individual transactions
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/internal/transactions/*/reward-verification"
+                        )
+                        .hasAuthority("PERMISSION_TRANSACTION_REWARD_READ")
+
                         // Deny all other internal operations
                         .anyRequest()
                         .denyAll()

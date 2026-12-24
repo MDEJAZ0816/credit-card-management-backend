@@ -102,6 +102,14 @@ public class TransactionServiceJwtAuthenticationFilter
                         grantedAuthority =
                                 "PERMISSION_TRANSACTION_STATEMENT_READ";
                     }
+
+                    // Reward Service permissions
+                    else if ("reward-service".equals(serviceName)
+                            && "TRANSACTION_REWARD_READ".equals(permission)) {
+
+                        grantedAuthority =
+                                "PERMISSION_TRANSACTION_REWARD_READ";
+                    }
                 }
 
                 if (grantedAuthority != null) {

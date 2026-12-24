@@ -134,6 +134,19 @@ public class ServiceTokenController {
                         && "transaction-service".equals(request.audience())
                         && "TRANSACTION_STATEMENT_READ".equals(request.permission());
 
+        // Reward Service -> Transaction Service
+        boolean rewardTransactionReadAllowed =
+                "reward-service".equals(request.serviceName())
+                        && "transaction-service".equals(request.audience())
+                        && "TRANSACTION_REWARD_READ".equals(request.permission());
+
+        // Transaction Service -> Reward Service
+        boolean transactionRewardEarnAllowed =
+                "transaction-service".equals(request.serviceName())
+                        && "reward-service".equals(request.audience())
+                        && "REWARD_EARN".equals(request.permission());
+
+
         // Payment Service -> Limit Service capture/release
         boolean paymentSettlementAllowed =
                 "payment-service".equals(request.serviceName())
@@ -159,6 +172,8 @@ public class ServiceTokenController {
                 && !paymentCaptureRecoverAllowed
                 && !statementCardReadAllowed
                 && !statementTransactionReadAllowed
+                && !rewardTransactionReadAllowed
+                && !transactionRewardEarnAllowed
                 && !paymentSettlementAllowed) {
 
             throw new ResponseStatusException(

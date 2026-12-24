@@ -14,6 +14,7 @@ public class ServiceCredentialValidator {
     private final byte[] transactionServiceCredential;
     private final byte[] paymentServiceCredential;
     private final byte[] statementServiceCredential;
+    private final byte[] rewardServiceCredential;
 
     public ServiceCredentialValidator(
             @Value("${app.service.transaction-credential}")
@@ -23,7 +24,10 @@ public class ServiceCredentialValidator {
             String paymentCredential,
 
             @Value("${app.service.statement-credential}")
-            String statementCredential
+            String statementCredential,
+
+            @Value("${app.service.reward-credential}")
+            String rewardCredential
     ) {
         this.transactionServiceCredential =
                 transactionCredential.getBytes(StandardCharsets.UTF_8);
@@ -33,6 +37,9 @@ public class ServiceCredentialValidator {
 
         this.statementServiceCredential =
                 statementCredential.getBytes(StandardCharsets.UTF_8);
+
+        this.rewardServiceCredential =
+                rewardCredential.getBytes(StandardCharsets.UTF_8);
     }
 
     public void validate(
@@ -57,6 +64,10 @@ public class ServiceCredentialValidator {
         } else if ("statement-service".equals(serviceName)) {
 
             expectedCredential = statementServiceCredential;
+
+        } else if ("reward-service".equals(serviceName)) {
+
+            expectedCredential = rewardServiceCredential;
 
         } else {
 
